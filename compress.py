@@ -2,6 +2,15 @@ from threading import Thread
 from time import sleep
 from sys import argv, exit
 
+def resizable_number(num: int) -> bytes:
+    if num > 1_073_741_823:
+        raise ValueError("Number is too large!")
+    if num > 4_194_303:
+        return bytes([(num << 2) & 255 | 3, (num >> 6) & 255, (num >> 14) & 255, num >> 22])
+    if num > 32_767:
+        return bytes([(num << 2) & 255 | 1, (num >> 6) & 255, (num >> 14) & 255])
+    return bytes([(num << 1) & 255, num >> 7])
+
 FLAGS = list[int]
 TREE = dict[str, FLAGS]
 
@@ -121,16 +130,17 @@ for i in range(len(lines) // PARSER_CHUNK_SIZE + 1):
     thread = Thread(target=parser_thread, args=(trees[-1], lines, i, status))
     thread.start()
     threads.append(thread)
-while True:
-    total = 0
-    count = 0
-    for i in range(0, len(status), 2):
-        count += status[i]
-        total += status[i+1]
-    if count >= total:
-        break
-    print(f"\rParsing... ({count} / {total}) ({count * 100 // total}%)                               ", end="", flush=True)
-    sleep(0.1)
+if not SILENT:
+    while True:
+        total = 0
+        count = 0
+        for i in range(0, len(status), 2):
+            count += status[i]
+            total += status[i+1]
+        if count >= total:
+            break
+        print(f"\rParsing... ({count} / {total}) ({count * 100 // total}%)                               ", end="", flush=True)
+        sleep(0.1)
 for i in threads:
     i.join()
 print("\rParsed.                                                                                 ")
@@ -187,13 +197,15 @@ def compress(word: str, character: int, index: int) -> bytes | None:
         return None
     status[index] += 1
     flags = tree[word]
-    result = bytes(([character] if flags is None else [character] + flags) + [0])
-    datas: list[bytes] = [result, bytes()]
+    result = bytes([0] if flags is None else flags + [0])
+    size = len(result)
+    datas: list[bytes] = [bytes([character]), bytes(), result]
     for i in range(len(characters)):
         data = compress(word + characters[i], i, index)
         if not data is None:
             datas.append(data)
-    datas[1] = bytes([len(datas) - 2])
+            size += len(data)
+    datas[1] = resizable_number(size)
     return b"".join(datas) 
 
 def compress_thread(index: int):
@@ -204,17 +216,18 @@ for i in range(len(characters)):
     thread = Thread(target=compress_thread,args=(i,))
     thread.start()
     threads.append(thread)
-while True:
-    flag = True
-    count = 0
-    for i in range(len(characters)):
-        if results[i] == False:
-            flag = False
-        count += status[i]
-    if flag: 
-        break
-    print(f"\rCompressing... ({count})", end="", flush=True)
-    sleep(0.1)
+if not SILENT:
+    while True:
+        flag = True
+        count = 0
+        for i in range(len(characters)):
+            if results[i] == False:
+                flag = False
+            count += status[i]
+        if flag: 
+            break
+        print(f"\rCompressing... ({count})", end="", flush=True)
+        sleep(0.1)
 for i in threads:
     i.join()
 print("\rCompressed.                                       ")

@@ -67,23 +67,36 @@ if not OUTPUT_FILE is None:
 
 with open(INPUT_FILE, "rb") as file:
     word = ""
-    childs_len = [999]
+    pos = 0
+    ends = []
     while True:
         char = file.read(1)
         if char == b"": break
+        
+        while len(ends) > 0 and ends[-1] <= pos + 1:
+            ends.pop()
+            word = word[:-1]
+
+        offset = file.read(1)[0]
+        if offset & 1 == 1:
+            if offset & 2 == 2:
+                offset = (offset >> 2) | (file.read(1)[0] << 6) | (file.read(1)[0] << 14) | (file.read(1)[0] << 22)
+                pos += 5
+                ends.append(pos + offset)
+            else:
+                offset = (offset >> 2) | (file.read(1)[0] << 6) | (file.read(1)[0] << 14)
+                pos += 4
+                ends.append(pos + offset)
+        else:
+            offset = (offset >> 1) | (file.read(1)[0] << 7)
+            pos += 3
+            ends.append(pos + offset)
         word += characters[char[0]]
         while True:
             size = file.read(1)[0]
+            pos += size + 1
             if size == 0: 
                 break
             flags = [grammemes[file.read(1)[0]] for i in range(size)]
             print(f"{word}\t{",".join(flags)}")
-        childs_len[-1] -= 1
-        childs = file.read(1)[0]
-        if childs > 0:
-            childs_len.append(childs)
-        else:
-            word = word[:-1]
-            while childs_len[-1] == 0:
-                childs_len.pop()
-                word = word[:-1]
+        

@@ -67,29 +67,48 @@ def find(word: str):
             print(f"Character '{i}' not found")
             return
     index: int = 0
-    char_find = [characters.index(i) for i in word]
-    to_skip = 0
-    while index < length:
-        if to_skip == 0:
-            char = data[index]
-            if char > char_find[0]: return not_found()
-            if char == char_find[0]:
-                char_find.pop(0)
-                if len(char_find) == 0:
-                    while data[index + 1] != 0: 
-                        if BOOLEAN_MODE:
-                            print("true")
-                            return
-                        print(f"Found: {",".join([grammemes[data[index + 2 + i]] for i in range(data[index + 1])])}")
-                        for i in range(data[index + 1]):
-                            print(f"- {grammemes_names[data[index + 2 + i]]}")
-                        index += data[index + 1] + 1
-                    return
-                continue
-        while data[index + 1] != 0: 
-            index += data[index + 1] + 1
-        to_skip += data[index + 2]
-        index += 3
+    end = length
+    to_find = [characters.index(i) for i in word]
+    while index < end:
+        char = data[index]
+        if char > to_find[0]:
+            return not_found()
+        if char == to_find[0]:
+            to_find.pop(0)
+            offset = data[index + 1]
+            if offset & 1 == 1:
+                if offset & 2 == 2:
+                    end = index + 5 + ((offset >> 2) | (data[index + 2] << 6) | (data[index + 3] << 14) | (data[index + 4] << 22))
+                    index += 5
+                else:
+                    end = index + 4 + ((offset >> 2) | (data[index + 2] << 6) | (data[index + 3] << 14))
+                    index += 4
+            else:
+                end = index + 3 + ((offset >> 1) | (data[index + 2] << 7))
+                index += 3
+            if len(to_find) == 0:
+                while data[index] != 0: 
+                    if BOOLEAN_MODE:
+                        print("true")
+                        return
+                    print(f"\n{",".join([grammemes[data[index + 1 + i]] for i in range(data[index])])}")
+                    for i in range(data[index]):
+                        print(f"- {grammemes_names[data[index + 1 + i]]}")
+                    index += data[index] + 1
+                return
+            while data[index] != 0: 
+                index += data[index] + 1
+            index += 1
+            continue
+        offset = data[index + 1]
+        last = index
+        if offset & 1 == 1:
+            if offset & 2 == 2:
+                index += 5 + ((offset >> 2) | (data[index + 2] << 6) | (data[index + 3] << 14) | (data[index + 4] << 22))
+            else:
+                index += 4 + ((offset >> 2) | (data[index + 2] << 6) | (data[index + 3] << 14))
+        else:
+            index += 3 + ((offset >> 1) | (data[index + 2] << 7))
     return not_found()
 
 if ONLY_WORD is None:
